@@ -72,6 +72,9 @@ subjects:
   - kind: ServiceAccount
     name: tekton-builder
     namespace: {{ .Values.namespace }}
+  - kind: ServiceAccount
+    name: pipeline
+    namespace: {{ .Values.namespace }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
