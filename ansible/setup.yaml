@@ -191,13 +191,6 @@
       failed_when: false
       changed_when: true
 
-    - name: Grant privileged SCC to pipeline and tekton-builder SAs for buildah
-      command: "oc adm policy add-scc-to-user privileged -z {{ item }} -n cicd"
-      loop:
-        - pipeline
-        - tekton-builder
-      failed_when: false
-      changed_when: true
 
     - name: Wait for infra operators to start installing
       pause:
@@ -259,6 +252,14 @@
     - name: Create cicd namespace
       command: oc create namespace cicd
       when: cicd_ns.rc != 0
+      changed_when: true
+
+    - name: Grant privileged SCC to pipeline and tekton-builder SAs for buildah
+      command: "oc adm policy add-scc-to-user privileged -z {{ item }} -n cicd"
+      loop:
+        - pipeline
+        - tekton-builder
+      failed_when: false
       changed_when: true
 
     - name: Check if pull secret exists
