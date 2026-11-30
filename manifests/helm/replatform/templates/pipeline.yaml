@@ -30,24 +30,7 @@ spec:
     - name: registry-credentials
   tasks:
 
-    - name: clean-workspace
-      taskSpec:
-        workspaces:
-          - name: source
-        steps:
-          - name: clean
-            image: registry.access.redhat.com/ubi9/ubi-micro:latest
-            script: |
-              #!/bin/sh
-              find $(workspaces.source.path) -mindepth 1 -delete 2>/dev/null || true
-              echo "Workspace cleaned."
-      workspaces:
-        - name: source
-          workspace: shared-workspace
-
     - name: fetch-source
-      runAfter:
-        - clean-workspace
       taskRef:
         resolver: cluster
         params:
