@@ -8,7 +8,31 @@ GitOps repository for deploying application modernization infrastructure and EAP
 - `oc` CLI logged in as cluster admin
 - Create users - admin, developer, plateng
 
-## Setup
+## Automated Setup (Ansible)
+
+Run the full setup with a single command:
+
+```bash
+ansible-playbook ansible/setup.yaml \
+  -e "ocp_api=https://api.<your-cluster>.dyn.redhatworkshops.io:6443" \
+  -e "llm_api_key=<LLM_API_KEY>" \
+  -e "pull_secret_file=~/Downloads/pull-secret.txt"
+```
+
+On re-run (e.g. after a cluster restart), provide the OpenBao credentials from the first run:
+
+```bash
+ansible-playbook ansible/setup.yaml \
+  -e "ocp_api=https://api.<your-cluster>.dyn.redhatworkshops.io:6443" \
+  -e "llm_api_key=<LLM_API_KEY>" \
+  -e "pull_secret_file=~/Downloads/pull-secret.txt" \
+  -e "root_token=<ROOT_TOKEN>" \
+  -e "unseal_key=<UNSEAL_KEY>"
+```
+
+After the playbook completes, add generators to MTA archetypes via the MTA UI (see step 5 below).
+
+## Manual Setup
 
 ### 1. Install GitOps Operator and Create Groups
 
