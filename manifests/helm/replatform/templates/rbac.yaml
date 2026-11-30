@@ -67,7 +67,7 @@ metadata:
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: system:openshift:scc:pipelines-scc
+  name: system:openshift:scc:container-build
 subjects:
   - kind: ServiceAccount
     name: tekton-builder
