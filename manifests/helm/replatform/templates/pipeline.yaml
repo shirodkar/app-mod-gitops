@@ -127,21 +127,23 @@ spec:
                 value: chroot
               - name: STORAGE_DRIVER
                 value: vfs
+              - name: HOME
+                value: /tmp
             script: |
               #!/bin/bash
               set -e
-              mkdir -p $HOME/.config/containers
-              echo '{"auths":{}}' > $HOME/.config/containers/auth.json
+              export REGISTRY_AUTH_FILE=/tmp/auth.json
+              echo '{"auths":{}}' > /tmp/auth.json
               if [ -f $(workspaces.registry-creds.path)/.dockerconfigjson ]; then
                 cat $(workspaces.registry-creds.path)/.dockerconfigjson | python3 -c "
               import json,sys
-              a=json.load(open('$HOME/.config/containers/auth.json'))
+              a=json.load(open('/tmp/auth.json'))
               b=json.load(sys.stdin)
               a['auths'].update(b.get('auths',{}))
-              json.dump(a,open('$HOME/.config/containers/auth.json','w'))" 2>/dev/null || true
+              json.dump(a,open('/tmp/auth.json','w'))" 2>/dev/null || true
               fi
-              buildah login --get-login image-registry.openshift-image-registry.svc:5000 2>/dev/null || \
-                buildah login -u openshift -p $(cat /var/run/secrets/kubernetes.io/serviceaccount/token) \
+              buildah login --authfile /tmp/auth.json --get-login image-registry.openshift-image-registry.svc:5000 2>/dev/null || \
+                buildah login --authfile /tmp/auth.json -u openshift -p $(cat /var/run/secrets/kubernetes.io/serviceaccount/token) \
                   --tls-verify=false image-registry.openshift-image-registry.svc:5000
               echo "Building runtime image..."
               buildah bud --isolation=chroot --tls-verify=false \
