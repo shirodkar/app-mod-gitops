@@ -15,6 +15,7 @@ Run the full setup with a single command:
 ```bash
 ansible-playbook ansible/setup.yaml \
   -e "ocp_api=https://api.<your-cluster>.dyn.redhatworkshops.io:6443" \
+  -e "ocp_password=<OCP_PASSWORD>" \
   -e "llm_api_key=<LLM_API_KEY>" \
   -e "pull_secret_file=~/Downloads/pull-secret.txt"
 ```
@@ -24,6 +25,7 @@ On re-run (e.g. after a cluster restart), provide the OpenBao credentials from t
 ```bash
 ansible-playbook ansible/setup.yaml \
   -e "ocp_api=https://api.<your-cluster>.dyn.redhatworkshops.io:6443" \
+  -e "ocp_password=<OCP_PASSWORD>" \
   -e "llm_api_key=<LLM_API_KEY>" \
   -e "pull_secret_file=~/Downloads/pull-secret.txt" \
   -e "root_token=<ROOT_TOKEN>" \
