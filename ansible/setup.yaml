@@ -1,0 +1,251 @@
+---
+- name: App Modernization GitOps Setup
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    ocp_api: ""
+    ocp_user: "admin"
+    ocp_password: "Openshift_5"
+    llm_api_key: ""
+    rh_registry_user: ""
+    rh_registry_password: ""
+    pull_secret_file: ""
+    gitops_repo: "https://github.com/shirodkar/app-mod-gitops.git"
+    gitops_branch: "ocp5"
+
+  vars_prompt:
+    - name: ocp_api
+      prompt: "OpenShift API URL (e.g. https://api.cluster-xyz.dyn.redhatworkshops.io:6443)"
+      private: false
+    - name: llm_api_key
+      prompt: "LLM API Key for MTA KAI"
+      private: true
+    - name: pull_secret_file
+      prompt: "Path to pull-secret.txt file"
+      private: false
+
+  tasks:
+    # Step 1: Login and create groups
+    - name: Login to OpenShift
+      command: >
+        oc login {{ ocp_api }} -u {{ ocp_user }} -p '{{ ocp_password }}' --insecure-skip-tls-verify
+      changed_when: true
+
+    - name: Install GitOps operator
+      command: oc apply -f gitops/install-gitops.yaml
+      changed_when: true
+
+    - name: Create groups
+      command: "oc adm groups new {{ item.name }} {{ item.user }}"
+      loop:
+        - { name: cluster-admins, user: admin }
+        - { name: developers, user: developer }
+        - { name: platengs, user: plateng }
+      ignore_errors: true
+
+    - name: Wait for GitOps pods
+      command: oc get pods -n openshift-gitops --no-headers
+      register: gitops_pods
+      until: gitops_pods.stdout_lines | select('search', 'Running') | list | length >= 5
+      retries: 30
+      delay: 10
+
+    # Step 2: Install OpenBao
+    - name: Deploy OpenBao application
+      command: oc apply -f gitops/infra/application-openbao.yaml
+      changed_when: true
+
+    - name: Wait for OpenBao pod
+      command: oc get pod openbao-0 -n openbao -o jsonpath='{.status.phase}'
+      register: openbao_phase
+      until: openbao_phase.stdout == 'Running'
+      retries: 30
+      delay: 10
+      ignore_errors: true
+
+    - name: Wait for OpenBao container ready
+      command: oc get pod openbao-0 -n openbao -o jsonpath='{.status.containerStatuses[0].ready}'
+      register: openbao_ready
+      until: openbao_ready.stdout == 'true'
+      retries: 20
+      delay: 5
+
+    # Step 3: Initialize OpenBao
+    - name: Initialize OpenBao
+      command: oc exec -n openbao openbao-0 -- sh -c 'bao operator init -key-shares=1 -key-threshold=1'
+      register: bao_init
+      changed_when: true
+
+    - name: Parse unseal key
+      set_fact:
+        unseal_key: "{{ bao_init.stdout | regex_search('Unseal Key 1: (.+)', '\\1') | first }}"
+        root_token: "{{ bao_init.stdout | regex_search('Initial Root Token: (.+)', '\\1') | first }}"
+
+    - name: Display OpenBao credentials
+      debug:
+        msg: |
+          ===== SAVE THESE CREDENTIALS =====
+          Unseal Key: {{ unseal_key }}
+          Root Token: {{ root_token }}
+          ===================================
+
+    - name: Unseal OpenBao
+      command: >
+        oc exec -n openbao openbao-0 -- sh -c 'bao operator unseal {{ unseal_key }}'
+      changed_when: true
+
+    - name: Configure OpenBao secrets and auth
+      command: >
+        oc exec -n openbao openbao-0 -- sh -c 'export BAO_TOKEN={{ root_token }} &&
+        bao secrets enable -version=1 -path=kv kv &&
+        bao auth enable kubernetes &&
+        bao write auth/kubernetes/config kubernetes_host=https://$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT &&
+        printf "path \"kv/*\" { capabilities = [\"read\",\"list\"] }" | bao policy write eso-policy - &&
+        bao write auth/kubernetes/role/eso-role bound_service_account_names=openbao-eso-auth bound_service_account_namespaces=openbao policies=eso-policy ttl=1h &&
+        bao write kv/secrets/ai API_KEY="{{ llm_api_key }}"'
+      changed_when: true
+
+    # Step 4: Install Infrastructure
+    - name: Deploy infra application
+      command: oc apply -f gitops/infra/application-infra.yaml
+      changed_when: true
+
+    - name: Wait for infra operators to install
+      pause:
+        seconds: 60
+        prompt: "Waiting for operators to install..."
+
+    # Step 5: Wait for MTA and run setup
+    - name: Wait for MTA pods
+      command: oc get pods -n openshift-mta --no-headers
+      register: mta_pods
+      until: mta_pods.stdout_lines | select('search', 'Running') | list | length >= 6
+      retries: 60
+      delay: 15
+
+    - name: Run MTA setup script
+      command: bash scripts/setup-mta.sh
+      changed_when: true
+
+    # Step 6: Deploy rehost
+    - name: Deploy rehost application
+      command: oc apply -f gitops/applications/mammoth-ear/application-rehost.yaml
+      changed_when: true
+
+    # Step 7: Create pull secret
+    - name: Create cicd namespace
+      command: oc create namespace cicd
+      ignore_errors: true
+
+    - name: Create pull secret from file
+      command: >
+        oc create secret generic rh-image-pull-secret -n cicd
+        --from-file=.dockerconfigjson={{ pull_secret_file }}
+        --type=kubernetes.io/dockerconfigjson
+      when: pull_secret_file | length > 0
+      ignore_errors: true
+
+    # Step 8: Deploy replatform
+    - name: Deploy replatform application
+      command: oc apply -f gitops/applications/mammoth-ear/application-replatform.yaml
+      changed_when: true
+
+    - name: Wait for replatform to sync
+      command: oc get application replatform -n openshift-gitops -o jsonpath='{.status.sync.status}'
+      register: replatform_sync
+      until: replatform_sync.stdout == 'Synced'
+      retries: 30
+      delay: 10
+
+    # Step 9: Run replatform pipeline
+    - name: Create replatform PipelineRun
+      command: >
+        oc create -f -
+      args:
+        stdin: |
+          apiVersion: tekton.dev/v1
+          kind: PipelineRun
+          metadata:
+            generateName: replatform-mammoth-eap8-run-
+            namespace: cicd
+          spec:
+            pipelineRef:
+              name: replatform-mammoth-eap8
+            taskRunTemplate:
+              serviceAccountName: tekton-builder
+            workspaces:
+              - name: shared-workspace
+                persistentVolumeClaim:
+                  claimName: replatform-pipeline-pvc
+              - name: registry-credentials
+                secret:
+                  secretName: rh-image-pull-secret
+      changed_when: true
+
+    # Step 10: Deploy refactor
+    - name: Deploy refactor application
+      command: oc apply -f gitops/applications/mammoth-ear/application-refactor.yaml
+      changed_when: true
+
+    - name: Wait for refactor to sync
+      command: oc get application refactor -n openshift-gitops -o jsonpath='{.status.sync.status}'
+      register: refactor_sync
+      until: refactor_sync.stdout == 'Synced'
+      retries: 30
+      delay: 10
+
+    # Step 11: Run refactor pipeline
+    - name: Create refactor PipelineRun
+      command: >
+        oc create -f -
+      args:
+        stdin: |
+          apiVersion: tekton.dev/v1
+          kind: PipelineRun
+          metadata:
+            generateName: refactor-mammoth-backend-run-
+            namespace: cicd
+          spec:
+            pipelineRef:
+              name: refactor-mammoth-backend
+            taskRunTemplate:
+              serviceAccountName: tekton-builder
+            workspaces:
+              - name: shared-workspace
+                persistentVolumeClaim:
+                  claimName: refactor-pipeline-pvc
+      changed_when: true
+
+    # Final status
+    - name: Check all applications
+      command: oc get applications -n openshift-gitops
+      register: final_status
+
+    - name: Display final status
+      debug:
+        msg: "{{ final_status.stdout }}"
+
+    - name: Display summary
+      debug:
+        msg: |
+          ===== SETUP COMPLETE =====
+          OpenBao Unseal Key: {{ unseal_key }}
+          OpenBao Root Token: {{ root_token }}
+
+          ArgoCD Applications deployed:
+          - openbao
+          - infra
+          - rehost
+          - replatform
+          - refactor
+
+          MTA applications configured:
+          - Mammoth (EAP7 to EAP8)
+          - Mammoth Backend (EAP8 to Quarkus)
+
+          Pipelines triggered:
+          - replatform-mammoth-eap8
+          - refactor-mammoth-backend
+          ===========================
