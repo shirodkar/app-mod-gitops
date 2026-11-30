@@ -117,6 +117,11 @@ spec:
           - name: build-and-push
             image: registry.redhat.io/rhel9/buildah:latest
             workingDir: $(workspaces.source.path)/source
+            securityContext:
+              capabilities:
+                add:
+                  - SETUID
+                  - SETGID
             env:
               - name: BUILDAH_ISOLATION
                 value: chroot
