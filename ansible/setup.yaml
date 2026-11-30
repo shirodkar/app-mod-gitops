@@ -212,6 +212,15 @@
       register: mta_route
       changed_when: false
 
+    - name: Wait for MTA tags to be populated
+      command: "curl -sk https://{{ mta_route.stdout }}/hub/tags"
+      register: mta_tags
+      until: "'Quarkus' in mta_tags.stdout and 'EAP' in mta_tags.stdout"
+      retries: 20
+      delay: 15
+      changed_when: false
+      failed_when: false
+
     - name: Check if MTA applications exist
       command: "curl -sk https://{{ mta_route.stdout }}/hub/applications"
       register: mta_apps
