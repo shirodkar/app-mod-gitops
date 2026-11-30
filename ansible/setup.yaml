@@ -178,6 +178,11 @@
       command: oc apply -f {{ repo_dir }}/gitops/infra/application-infra.yaml
       changed_when: true
 
+    - name: Wait for infra operators to start installing
+      pause:
+        seconds: 60
+        prompt: "Waiting for operators to begin installing..."
+
     - name: Enable console plugins
       command: >
         oc patch console.operator.openshift.io cluster --type=json
@@ -190,12 +195,6 @@
         oc patch tektonconfig config --type=merge -p '{"spec":{"pipeline":{"coschedule":"disabled"}}}'
       failed_when: false
       changed_when: true
-
-
-    - name: Wait for infra operators to start installing
-      pause:
-        seconds: 30
-        prompt: "Waiting for operators to begin installing..."
 
     # =========================================
     # Step 5: Setup MTA
@@ -254,14 +253,6 @@
       when: cicd_ns.rc != 0
       changed_when: true
 
-    - name: Grant privileged SCC to pipeline and tekton-builder SAs for buildah
-      command: "oc adm policy add-scc-to-user privileged -z {{ item }} -n cicd"
-      loop:
-        - pipeline
-        - tekton-builder
-      failed_when: false
-      changed_when: true
-
     - name: Check if pull secret exists
       command: oc get secret rh-image-pull-secret -n cicd
       register: pull_secret
@@ -305,6 +296,14 @@
       retries: 30
       delay: 10
       changed_when: false
+
+    - name: Grant privileged SCC to pipeline and tekton-builder SAs for buildah
+      command: "oc adm policy add-scc-to-user privileged -z {{ item }} -n cicd"
+      loop:
+        - pipeline
+        - tekton-builder
+      failed_when: false
+      changed_when: true
 
     - name: Check if refactor pipeline exists
       command: oc get pipeline refactor-mammoth-backend -n cicd
