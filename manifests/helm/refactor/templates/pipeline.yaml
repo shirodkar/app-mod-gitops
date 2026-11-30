@@ -35,7 +35,7 @@ spec:
           - name: source
         steps:
           - name: clean
-            image: registry.redhat.io/openshift-pipelines/pipelines-git-init-rhel8:latest
+            image: registry.access.redhat.com/ubi9/ubi-micro:latest
             script: |
               #!/bin/sh
               find $(workspaces.source.path) -mindepth 1 -delete 2>/dev/null || true
