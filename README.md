@@ -169,40 +169,13 @@ oc create secret docker-registry rh-image-pull-secret \
 oc apply -f gitops/applications/mammoth-ear/application-replatform.yaml
 ```
 
-Wait for the 'replatform' ArgoCD application to be Synced. It will show **Progressing** until the pipeline is run in the next step.
+Wait for the 'replatform' ArgoCD application to be Synced and Healthy. The BuildConfigs will auto-trigger and build the EAP images.
 
 ```bash
 oc get applications -n openshift-gitops -w
 ```
 
-### 9. Run the Replatform Pipeline
-
-```bash
-oc create -f - <<'EOF'
-apiVersion: tekton.dev/v1
-kind: PipelineRun
-metadata:
-  generateName: replatform-mammoth-eap8-run-
-  namespace: cicd
-spec:
-  pipelineRef:
-    name: replatform-mammoth-eap8
-  taskRunTemplate:
-    serviceAccountName: tekton-builder
-    podTemplate:
-      securityContext:
-        fsGroup: 65534
-  workspaces:
-    - name: shared-workspace
-      persistentVolumeClaim:
-        claimName: replatform-pipeline-pvc
-    - name: registry-credentials
-      secret:
-        secretName: rh-image-pull-secret
-EOF
-```
-
-### 10. Set up CICD and Deployment for the Mammoth Backend Microservice on OpenShift
+### 9. Set up CICD and Deployment for the Mammoth Backend Microservice on OpenShift
 
 ```bash
 oc apply -f gitops/applications/mammoth-ear/application-refactor.yaml
@@ -214,7 +187,7 @@ Wait for the 'refactor' ArgoCD application to be Synced. It will show **Progress
 oc get applications -n openshift-gitops -w
 ```
 
-### 11. Run the Refactor Pipeline
+### 10. Run the Refactor Pipeline
 
 ```bash
 oc create -f - <<'EOF'

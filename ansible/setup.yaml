@@ -259,7 +259,7 @@
       changed_when: true
 
     # =========================================
-    # Step 8-9: Deploy replatform and run pipeline
+    # Step 8: Deploy replatform (BuildConfigs auto-trigger)
     # =========================================
     - name: Deploy replatform application
       command: oc apply -f {{ repo_dir }}/gitops/applications/mammoth-ear/application-replatform.yaml
@@ -273,42 +273,8 @@
       delay: 10
       changed_when: false
 
-    - name: Check if replatform pipeline exists
-      command: oc get pipeline replatform-mammoth-eap8 -n cicd
-      register: replatform_pipeline
-      ignore_errors: true
-      changed_when: false
-
-    - name: Run replatform pipeline
-      command: >
-        oc create -f -
-      args:
-        stdin: |
-          apiVersion: tekton.dev/v1
-          kind: PipelineRun
-          metadata:
-            generateName: replatform-mammoth-eap8-run-
-            namespace: cicd
-          spec:
-            pipelineRef:
-              name: replatform-mammoth-eap8
-            taskRunTemplate:
-              serviceAccountName: tekton-builder
-              podTemplate:
-                securityContext:
-                  fsGroup: 65534
-            workspaces:
-              - name: shared-workspace
-                persistentVolumeClaim:
-                  claimName: replatform-pipeline-pvc
-              - name: registry-credentials
-                secret:
-                  secretName: rh-image-pull-secret
-      when: replatform_pipeline.rc == 0
-      changed_when: true
-
     # =========================================
-    # Step 10-11: Deploy refactor and run pipeline
+    # Step 9-10: Deploy refactor and run pipeline
     # =========================================
     - name: Deploy refactor application
       command: oc apply -f {{ repo_dir }}/gitops/applications/mammoth-ear/application-refactor.yaml
