@@ -6,6 +6,7 @@ GitOps repository for deploying application modernization infrastructure and EAP
 
 - OpenShift cluster with cluster-admin access
 - `oc` CLI logged in as cluster admin
+- `ansible` (for automated setup): `brew install ansible` or `pip install ansible`
 - Create users - admin, developer, plateng
 
 ## Automated Setup (Ansible)
