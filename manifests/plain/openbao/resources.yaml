@@ -18,6 +18,60 @@ metadata:
     kubernetes.io/service-account.name: openbao-eso-auth
 type: kubernetes.io/service-account-token
 ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openbao-auto-unseal
+  namespace: openbao
+  labels:
+    app: openbao-auto-unseal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: openbao-auto-unseal
+  template:
+    metadata:
+      labels:
+        app: openbao-auto-unseal
+    spec:
+      containers:
+        - name: auto-unseal
+          image: quay.io/curl/curl:latest
+          command:
+            - /bin/sh
+            - -c
+            - |
+              while true; do
+                STATUS=$(curl -s http://openbao.openbao.svc.cluster.local:8200/v1/sys/health -o /dev/null -w "%{http_code}" 2>/dev/null)
+                if [ "$STATUS" = "503" ]; then
+                  UNSEAL_KEY=$(cat /unseal/key)
+                  if [ -n "$UNSEAL_KEY" ]; then
+                    echo "$(date) OpenBao is sealed. Unsealing..."
+                    curl -s -X PUT http://openbao.openbao.svc.cluster.local:8200/v1/sys/unseal \
+                      -H "Content-Type: application/json" \
+                      -d "{\"key\": \"$UNSEAL_KEY\"}"
+                    echo ""
+                  fi
+                fi
+                sleep 30
+              done
+          resources:
+            requests:
+              memory: 32Mi
+              cpu: 10m
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: unseal-key
+              mountPath: /unseal
+              readOnly: true
+      volumes:
+        - name: unseal-key
+          secret:
+            secretName: openbao-unseal-key
+            optional: true
+---
 kind: Route
 apiVersion: route.openshift.io/v1
 metadata:

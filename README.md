@@ -39,20 +39,19 @@ oc get pods -n openbao --watch
 
 ### 3. Initialize OpenBao Secrets
 
-Initialize and unseal:
+Initialize:
 
 ```bash
 oc exec -n openbao openbao-0 -- sh -c 'bao operator init -key-shares=1 -key-threshold=1'
 ```
 
-Save the Unseal Key and Root Token from the output.
-Unseal OpenBAO using the Unseal Key:
+Save the Unseal Key and Root Token from the output. Store the unseal key as a Secret for auto-unseal:
 
 ```bash
-oc exec -n openbao openbao-0 -- sh -c 'bao operator unseal <UNSEAL_KEY>'
+oc create secret generic openbao-unseal-key -n openbao --from-literal=key=<UNSEAL_KEY>
 ```
 
-Configure secrets engine, Kubernetes auth, and application secrets:
+The auto-unseal deployment will detect the sealed state and unseal automatically within 30 seconds. Wait for it, then configure secrets engine, Kubernetes auth, and application secrets:
 
 ```bash
 oc exec -n openbao openbao-0 -- sh -c 'export BAO_TOKEN=<ROOT_TOKEN> && bao secrets enable -version=1 -path=kv kv && bao auth enable kubernetes && bao write auth/kubernetes/config kubernetes_host=https://$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT && printf "path \"kv/*\" { capabilities = [\"read\",\"list\"] }" | bao policy write eso-policy - && bao write auth/kubernetes/role/eso-role bound_service_account_names=openbao-eso-auth bound_service_account_namespaces=openbao policies=eso-policy ttl=1h && bao write kv/secrets/ai API_KEY="<LLM_API_KEY>"'
@@ -234,11 +233,17 @@ The webhook is recreated when the Dev Spaces operator fully deploys during step 
 
 ### OpenBao is sealed / ClusterSecretStore shows "unable to create client" / 'infra' application shows Degraded status in ArgoCD
 
-OpenBao seals itself whenever its pod restarts (node reboot, eviction, redeployment). Check and unseal:
+OpenBao seals itself whenever its pod restarts. The auto-unseal deployment handles this automatically if the `openbao-unseal-key` Secret exists. Check:
 
 ```bash
-oc exec -n openbao openbao-0 -- sh -c 'bao status'
-oc exec -n openbao openbao-0 -- sh -c 'bao operator unseal <UNSEAL_KEY>'
+oc get secret openbao-unseal-key -n openbao
+oc logs -l app=openbao-auto-unseal -n openbao --tail=5
+```
+
+If the Secret is missing, create it:
+
+```bash
+oc create secret generic openbao-unseal-key -n openbao --from-literal=key=<UNSEAL_KEY>
 ```
 
 If the root token has changed (permission denied when writing config), reconfigure Kubernetes auth:

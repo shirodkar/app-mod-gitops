@@ -34,6 +34,12 @@ spec:
                 }
             readinessProbe:
               path: "/v1/sys/health?standbyok=1&sealedcode=200&uninitcode=200"
+            resources:
+              requests:
+                memory: 256Mi
+                cpu: 250m
+              limits:
+                memory: 512Mi
             authDelegator:
               enabled: true
             dataStorage:

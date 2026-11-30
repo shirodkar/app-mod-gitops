@@ -109,22 +109,25 @@
           ===================================
       when: bao_init is changed
 
-    - name: Check if OpenBao is sealed
-      command: oc exec -n openbao openbao-0 -- sh -c 'bao status -format=json'
-      register: bao_seal_check
+    - name: Check if unseal key Secret exists
+      command: oc get secret openbao-unseal-key -n openbao
+      register: unseal_secret
       ignore_errors: true
       changed_when: false
 
-    - name: Parse sealed status
-      set_fact:
-        bao_sealed: "{{ (bao_seal_check.stdout | from_json).sealed | default(true) }}"
-      ignore_errors: true
-
-    - name: Unseal OpenBao
+    - name: Create unseal key Secret for auto-unseal
       command: >
-        oc exec -n openbao openbao-0 -- sh -c 'bao operator unseal {{ unseal_key }}'
-      when: bao_sealed | default(true)
+        oc create secret generic openbao-unseal-key -n openbao --from-literal=key={{ unseal_key }}
+      when: unseal_secret.rc != 0 and unseal_key is defined
       changed_when: true
+
+    - name: Wait for auto-unseal (up to 60 seconds)
+      command: oc exec -n openbao openbao-0 -- sh -c 'bao status -format=json'
+      register: bao_unseal_wait
+      until: not (bao_unseal_wait.stdout | from_json).sealed | default(true)
+      retries: 6
+      delay: 10
+      changed_when: false
 
     - name: Check if KV engine is enabled
       command: >
