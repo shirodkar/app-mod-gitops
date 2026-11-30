@@ -139,7 +139,7 @@ spec:
                 buildah login -u openshift -p $(cat /var/run/secrets/kubernetes.io/serviceaccount/token) \
                   --tls-verify=false image-registry.openshift-image-registry.svc:5000
               echo "Building runtime image..."
-              buildah bud --tls-verify=false \
+              buildah bud --isolation=chroot --tls-verify=false \
                 -t image-registry.openshift-image-registry.svc:5000/{{ .Values.namespace }}/replatform-mammoth-eap8:latest \
                 $(workspaces.source.path)/source
               echo "Pushing runtime image..."
