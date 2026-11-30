@@ -122,10 +122,6 @@ spec:
                 value: chroot
               - name: STORAGE_DRIVER
                 value: vfs
-            securityContext:
-              capabilities:
-                add:
-                  - SETFCAP
             script: |
               #!/bin/bash
               set -e
