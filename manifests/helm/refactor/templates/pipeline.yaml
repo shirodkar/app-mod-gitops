@@ -80,7 +80,7 @@ spec:
           - name: source
         steps:
           - name: create-dockerfile
-            image: registry.access.redhat.com/ubi8/ubi-minimal:latest
+            image: {{ .Values.builder.image }}
             workingDir: $(workspaces.source.path)/source
             script: |
               #!/bin/bash
