@@ -47,6 +47,8 @@ spec:
           value: $(params.GIT_REVISION)
         - name: DELETE_EXISTING
           value: "true"
+        - name: SUBDIRECTORY
+          value: source
       workspaces:
         - name: output
           workspace: shared-workspace
@@ -73,11 +75,11 @@ spec:
               echo "Preparing S2I source directory..."
               rm -rf /tmp/src
               mkdir -p /tmp/src
-              cp -a $(workspaces.source.path)/. /tmp/src/
+              cp -a $(workspaces.source.path)/source/. /tmp/src/
               echo "Running S2I assemble..."
               /usr/local/s2i/assemble
               echo "S2I assemble complete."
-              cp -r /opt/server $(workspaces.source.path)/server
+              cp -r /opt/server $(workspaces.source.path)/source/server
       workspaces:
         - name: source
           workspace: shared-workspace
@@ -91,10 +93,10 @@ spec:
         steps:
           - name: write-dockerfile
             image: {{ .Values.builder.image }}
-            workingDir: $(workspaces.source.path)
+            workingDir: $(workspaces.source.path)/source
             script: |
               #!/bin/bash
-              cat > $(workspaces.source.path)/Dockerfile <<'DEOF'
+              cat > $(workspaces.source.path)/source/Dockerfile <<'DEOF'
               FROM {{ .Values.runtime.image }}
               COPY --chown=jboss:root server $JBOSS_HOME
               RUN chmod -R ug+rwX $JBOSS_HOME
@@ -114,7 +116,7 @@ spec:
         steps:
           - name: build-and-push
             image: registry.redhat.io/rhel9/buildah:latest
-            workingDir: $(workspaces.source.path)
+            workingDir: $(workspaces.source.path)/source
             env:
               - name: BUILDAH_ISOLATION
                 value: chroot
@@ -143,7 +145,7 @@ spec:
               echo "Building runtime image..."
               buildah bud --tls-verify=false \
                 -t image-registry.openshift-image-registry.svc:5000/{{ .Values.namespace }}/replatform-mammoth-eap8:latest \
-                $(workspaces.source.path)
+                $(workspaces.source.path)/source
               echo "Pushing runtime image..."
               buildah push --tls-verify=false \
                 image-registry.openshift-image-registry.svc:5000/{{ .Values.namespace }}/replatform-mammoth-eap8:latest

@@ -46,6 +46,8 @@ spec:
           value: $(params.GIT_REVISION)
         - name: DELETE_EXISTING
           value: "true"
+        - name: SUBDIRECTORY
+          value: source
       workspaces:
         - name: output
           workspace: shared-workspace
@@ -59,7 +61,7 @@ spec:
         steps:
           - name: maven-build
             image: {{ .Values.builder.image }}
-            workingDir: $(workspaces.source.path)
+            workingDir: $(workspaces.source.path)/source
             script: |
               #!/bin/bash
               set -e
@@ -79,10 +81,10 @@ spec:
         steps:
           - name: create-dockerfile
             image: registry.access.redhat.com/ubi8/ubi-minimal:latest
-            workingDir: $(workspaces.source.path)
+            workingDir: $(workspaces.source.path)/source
             script: |
               #!/bin/bash
-              cat > $(workspaces.source.path)/Dockerfile <<'EOF'
+              cat > $(workspaces.source.path)/source/Dockerfile <<'EOF'
               FROM {{ .Values.builder.image }}
               COPY --chown=1001:0 target/quarkus-app /deployments/
               EOF
@@ -106,6 +108,8 @@ spec:
       params:
         - name: IMAGE
           value: image-registry.openshift-image-registry.svc:5000/cicd/refactor-mammoth-backend:latest
+        - name: CONTEXT
+          value: source
         - name: TLSVERIFY
           value: "false"
       workspaces:
