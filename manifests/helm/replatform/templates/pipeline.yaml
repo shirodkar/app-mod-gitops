@@ -109,52 +109,24 @@ spec:
     - name: build-runtime
       runAfter:
         - create-dockerfile
-      taskSpec:
-        workspaces:
-          - name: source
-          - name: registry-creds
-        steps:
-          - name: build-and-push
-            image: registry.redhat.io/rhel9/buildah:latest
-            workingDir: $(workspaces.source.path)/source
-            securityContext:
-              capabilities:
-                add:
-                  - SETUID
-                  - SETGID
-            env:
-              - name: BUILDAH_ISOLATION
-                value: chroot
-              - name: STORAGE_DRIVER
-                value: vfs
-              - name: HOME
-                value: /tmp
-            script: |
-              #!/bin/bash
-              set -e
-              export REGISTRY_AUTH_FILE=/tmp/auth.json
-              echo '{"auths":{}}' > /tmp/auth.json
-              if [ -f $(workspaces.registry-creds.path)/.dockerconfigjson ]; then
-                cat $(workspaces.registry-creds.path)/.dockerconfigjson | python3 -c "
-              import json,sys
-              a=json.load(open('/tmp/auth.json'))
-              b=json.load(sys.stdin)
-              a['auths'].update(b.get('auths',{}))
-              json.dump(a,open('/tmp/auth.json','w'))" 2>/dev/null || true
-              fi
-              buildah login --authfile /tmp/auth.json --get-login image-registry.openshift-image-registry.svc:5000 2>/dev/null || \
-                buildah login --authfile /tmp/auth.json -u openshift -p $(cat /var/run/secrets/kubernetes.io/serviceaccount/token) \
-                  --tls-verify=false image-registry.openshift-image-registry.svc:5000
-              echo "Building runtime image..."
-              buildah bud --isolation=chroot --userns=host --tls-verify=false \
-                -t image-registry.openshift-image-registry.svc:5000/{{ .Values.namespace }}/replatform-mammoth-eap8:latest \
-                $(workspaces.source.path)/source
-              echo "Pushing runtime image..."
-              buildah push --tls-verify=false \
-                image-registry.openshift-image-registry.svc:5000/{{ .Values.namespace }}/replatform-mammoth-eap8:latest
-              echo "Done."
+      taskRef:
+        resolver: cluster
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: buildah
+          - name: namespace
+            value: openshift-pipelines
+      params:
+        - name: IMAGE
+          value: image-registry.openshift-image-registry.svc:5000/{{ .Values.namespace }}/replatform-mammoth-eap8:latest
+        - name: CONTEXT
+          value: source
+        - name: TLSVERIFY
+          value: "false"
       workspaces:
         - name: source
           workspace: shared-workspace
-        - name: registry-creds
+        - name: dockerconfig
           workspace: registry-credentials
