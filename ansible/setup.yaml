@@ -11,6 +11,8 @@
     ocp_password: "Openshift_5"
     llm_api_key: ""
     pull_secret_file: ""
+    root_token: ""
+    unseal_key: ""
 
   vars_prompt:
     - name: ocp_api
@@ -22,6 +24,14 @@
     - name: pull_secret_file
       prompt: "Path to pull-secret.txt file"
       private: false
+    - name: root_token
+      prompt: "OpenBao Root Token (leave empty for first-time setup)"
+      private: true
+      default: ""
+    - name: unseal_key
+      prompt: "OpenBao Unseal Key (leave empty for first-time setup)"
+      private: true
+      default: ""
 
   tasks:
     # =========================================
@@ -100,6 +110,11 @@
         unseal_key: "{{ bao_init.stdout | regex_search('Unseal Key 1: (.+)', '\\1') | first }}"
         root_token: "{{ bao_init.stdout | regex_search('Initial Root Token: (.+)', '\\1') | first }}"
       when: bao_init is changed
+
+    - name: Fail if root token is not available
+      fail:
+        msg: "Root token is required. Re-run with -e root_token=<token> -e unseal_key=<key>"
+      when: root_token | length == 0
 
     - name: Display OpenBao credentials
       debug:
