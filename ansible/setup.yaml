@@ -43,7 +43,7 @@
         - { name: developers, user: developer }
         - { name: platengs, user: plateng }
       register: group_check
-      ignore_errors: true
+      failed_when: false
       changed_when: false
 
     - name: Create missing groups
