@@ -189,6 +189,9 @@ spec:
     name: replatform-mammoth-eap8
   taskRunTemplate:
     serviceAccountName: tekton-builder
+    podTemplate:
+      securityContext:
+        fsGroup: 65534
   workspaces:
     - name: shared-workspace
       persistentVolumeClaim:
@@ -225,6 +228,9 @@ spec:
     name: refactor-mammoth-backend
   taskRunTemplate:
     serviceAccountName: tekton-builder
+    podTemplate:
+      securityContext:
+        fsGroup: 65534
   workspaces:
     - name: shared-workspace
       persistentVolumeClaim:
