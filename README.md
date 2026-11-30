@@ -161,6 +161,8 @@ oc create secret docker-registry rh-image-pull-secret \
   --docker-server=registry.redhat.io \
   --docker-username=<your-rh-username> \
   --docker-password=<your-rh-password>
+oc adm policy add-scc-to-user privileged -z pipeline -n cicd
+oc adm policy add-scc-to-user privileged -z tekton-builder -n cicd
 ```
 
 ### 8. Set up CICD and WildFly Server for the Mammoth Application on OpenShift
@@ -222,8 +224,8 @@ EOF
 | `manifests/plain/gitlab/`               | Plain       | GitLab operator, subscription, and GitLab CR                   |
 | `manifests/helm/infra/`                  | Helm        | Infra: operators, RBAC, AppProjects, Dev Spaces, MTA           |
 | `manifests/helm/rehost/`                | Helm        | PostgreSQL VM and EAP8 VM on OpenShift Virtualization          |
-| `manifests/helm/replatform/`             | Helm        | Mammoth EAP8 S2I build pipeline, WildFlyServer, and DB config  |
-| `manifests/helm/refactor/`              | Helm        | Mammoth Backend Quarkus build pipeline and deployment           |
+| `manifests/helm/replatform/`             | Helm        | Mammoth EAP8 S2I BuildConfigs, WildFlyServer, and DB config    |
+| `manifests/helm/refactor/`              | Helm        | Mammoth Backend Quarkus pipeline and deployment                 |
 
 ## Troubleshooting
 
