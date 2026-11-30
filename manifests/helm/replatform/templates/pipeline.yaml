@@ -30,7 +30,25 @@ spec:
     - name: registry-credentials
   tasks:
 
+    - name: clean-workspace
+      taskSpec:
+        workspaces:
+          - name: source
+        steps:
+          - name: clean
+            image: {{ .Values.builder.image }}
+            script: |
+              #!/bin/bash
+              rm -rf $(workspaces.source.path)/*
+              rm -rf $(workspaces.source.path)/.[!.]*
+              echo "Workspace cleaned."
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+
     - name: fetch-source
+      runAfter:
+        - clean-workspace
       taskRef:
         resolver: cluster
         params:
