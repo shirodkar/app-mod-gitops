@@ -35,11 +35,10 @@ spec:
           - name: source
         steps:
           - name: clean
-            image: {{ .Values.builder.image }}
+            image: registry.redhat.io/openshift-pipelines/pipelines-git-init-rhel8:latest
             script: |
-              #!/bin/bash
-              rm -rf $(workspaces.source.path)/*
-              rm -rf $(workspaces.source.path)/.[!.]*
+              #!/bin/sh
+              find $(workspaces.source.path) -mindepth 1 -delete 2>/dev/null || true
               echo "Workspace cleaned."
       workspaces:
         - name: source
