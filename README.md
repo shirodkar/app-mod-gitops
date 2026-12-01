@@ -268,3 +268,17 @@ The ClusterSecretStore and ExternalSecrets will reconnect automatically once Ope
 
 If buildah can't pull from `registry.redhat.io`, ensure the `rh-image-pull-secret` exists in the `cicd` namespace and is passed as the `registry-credentials` workspace in the PipelineRun.
 
+### PostgreSQL VM not responding after cluster restart
+
+After an OCP cluster restart, the PostgreSQL VM may show `Running` but be unresponsive. Delete the VM and let ArgoCD recreate it:
+
+```bash
+oc delete vm postgresql-vm -n rehost
+```
+
+Wait for cloud-init to complete (5-10 minutes), then restart the refactor pod:
+
+```bash
+oc delete pod -l app=mammoth-backend -n refactor
+```
+
