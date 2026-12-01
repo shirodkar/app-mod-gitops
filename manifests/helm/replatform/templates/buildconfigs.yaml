@@ -8,6 +8,12 @@ spec:
     to:
       kind: ImageStreamTag
       name: replatform-mammoth-eap8-build-artifacts:latest
+  resources:
+    requests:
+      memory: 1Gi
+      cpu: 500m
+    limits:
+      memory: 2Gi
   successfulBuildsHistoryLimit: 5
   failedBuildsHistoryLimit: 5
   strategy:
@@ -42,6 +48,12 @@ metadata:
   name: replatform-mammoth-eap8
   namespace: {{ .Values.namespace }}
 spec:
+  resources:
+    requests:
+      memory: 512Mi
+      cpu: 250m
+    limits:
+      memory: 1Gi
   output:
     to:
       kind: ImageStreamTag
