@@ -246,10 +246,10 @@
         curl -sk -X POST "https://{{ keycloak_route.stdout }}/admin/realms/sso/users"
         -H "Authorization: Bearer {{ keycloak_token }}"
         -H "Content-Type: application/json"
-        -d '{"username":"{{ item }}","enabled":true,"credentials":[{"type":"password","value":"redhat","temporary":false}]}'
+        -d '{"username":"{{ item.user }}","email":"{{ item.email }}","emailVerified":true,"enabled":true,"credentials":[{"type":"password","value":"redhat","temporary":false}]}'
       loop:
-        - developer
-        - plateng
+        - { user: developer, email: developer@demo.redhat.com }
+        - { user: plateng, email: plateng@demo.redhat.com }
       when: keycloak_token is defined
       failed_when: false
       changed_when: true
