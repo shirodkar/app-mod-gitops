@@ -197,6 +197,54 @@
       changed_when: true
 
     # =========================================
+    # Step 4b: Create Keycloak users
+    # =========================================
+    - name: Get Keycloak route
+      command: oc get route -n keycloak -o jsonpath='{.items[0].spec.host}'
+      register: keycloak_route
+      failed_when: false
+      changed_when: false
+
+    - name: Get Keycloak admin password
+      command: oc get secret keycloak-initial-admin -n keycloak -o jsonpath='{.data.password}'
+      register: keycloak_pw_b64
+      failed_when: false
+      changed_when: false
+
+    - name: Decode Keycloak admin password
+      set_fact:
+        keycloak_pw: "{{ keycloak_pw_b64.stdout | b64decode }}"
+      when: keycloak_pw_b64.rc == 0
+
+    - name: Get Keycloak admin token
+      command: >
+        curl -sk -X POST "https://{{ keycloak_route.stdout }}/realms/master/protocol/openid-connect/token"
+        -d "grant_type=password&client_id=admin-cli&username=admin&password={{ keycloak_pw }}"
+      register: keycloak_token_raw
+      when: keycloak_route.rc == 0 and keycloak_pw is defined
+      failed_when: false
+      changed_when: false
+
+    - name: Parse Keycloak token
+      set_fact:
+        keycloak_token: "{{ (keycloak_token_raw.stdout | from_json).access_token }}"
+      when: keycloak_token_raw is defined and keycloak_token_raw.rc == 0
+      ignore_errors: true
+
+    - name: Create Keycloak users
+      command: >
+        curl -sk -X POST "https://{{ keycloak_route.stdout }}/admin/realms/sso/users"
+        -H "Authorization: Bearer {{ keycloak_token }}"
+        -H "Content-Type: application/json"
+        -d '{"username":"{{ item.user }}","enabled":true,"credentials":[{"type":"password","value":"{{ item.password }}","temporary":false}]}'
+      loop:
+        - { user: developer, password: redhat }
+        - { user: plateng, password: redhat }
+      when: keycloak_token is defined
+      failed_when: false
+      changed_when: true
+
+    # =========================================
     # Step 5: Setup MTA
     # =========================================
     - name: Wait for MTA pods
