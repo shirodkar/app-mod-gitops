@@ -18,6 +18,9 @@
     - name: ocp_api
       prompt: "OpenShift API URL (e.g. https://api.cluster-xyz.dyn.redhatworkshops.io:6443)"
       private: false
+    - name: ocp_password
+      prompt: "OpenShift admin password"
+      private: true
     - name: llm_api_key
       prompt: "LLM API Key for MTA KAI"
       private: true
@@ -236,10 +239,10 @@
         curl -sk -X POST "https://{{ keycloak_route.stdout }}/admin/realms/sso/users"
         -H "Authorization: Bearer {{ keycloak_token }}"
         -H "Content-Type: application/json"
-        -d '{"username":"{{ item.user }}","enabled":true,"credentials":[{"type":"password","value":"{{ item.password }}","temporary":false}]}'
+        -d '{"username":"{{ item }}","enabled":true,"credentials":[{"type":"password","value":"redhat","temporary":false}]}'
       loop:
-        - { user: developer, password: redhat }
-        - { user: plateng, password: redhat }
+        - developer
+        - plateng
       when: keycloak_token is defined
       failed_when: false
       changed_when: true
