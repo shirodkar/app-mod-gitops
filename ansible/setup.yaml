@@ -8,7 +8,7 @@
     repo_dir: "{{ playbook_dir }}/.."
     ocp_api: ""
     ocp_user: "admin"
-    ocp_password: "Openshift_5"
+    ocp_password: ""
     llm_api_key: ""
     pull_secret_file: ""
     root_token: ""
