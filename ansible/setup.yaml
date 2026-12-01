@@ -208,21 +208,28 @@
       failed_when: false
       changed_when: false
 
+    - name: Get Keycloak admin username
+      command: oc get secret keycloak-initial-admin -n keycloak -o jsonpath='{.data.username}'
+      register: keycloak_user_b64
+      failed_when: false
+      changed_when: false
+
     - name: Get Keycloak admin password
       command: oc get secret keycloak-initial-admin -n keycloak -o jsonpath='{.data.password}'
       register: keycloak_pw_b64
       failed_when: false
       changed_when: false
 
-    - name: Decode Keycloak admin password
+    - name: Decode Keycloak admin credentials
       set_fact:
+        keycloak_user: "{{ keycloak_user_b64.stdout | b64decode }}"
         keycloak_pw: "{{ keycloak_pw_b64.stdout | b64decode }}"
       when: keycloak_pw_b64.rc == 0
 
     - name: Get Keycloak admin token
       command: >
         curl -sk -X POST "https://{{ keycloak_route.stdout }}/realms/master/protocol/openid-connect/token"
-        -d "grant_type=password&client_id=admin-cli&username=admin&password={{ keycloak_pw }}"
+        -d "grant_type=password&client_id=admin-cli&username={{ keycloak_user }}&password={{ keycloak_pw }}"
       register: keycloak_token_raw
       when: keycloak_route.rc == 0 and keycloak_pw is defined
       failed_when: false
